@@ -96,9 +96,9 @@ class TestServer:
         ):
             mock_settings.PYTHON_LOG_LEVEL = "INFO"
             server = LegifranceMCPServer()
-            assert server is not None
+            assert isinstance(server, LegifranceMCPServer)
             assert hasattr(server, "mcp")
-            assert hasattr(server, "_register_mcp_tools")
+            assert callable(server._register_mcp_tools)
 
     def test_server_has_mcp_tools(self):
         """Test that server has MCP tools registered."""
@@ -120,8 +120,8 @@ class TestServer:
         ):
             mock_settings.PYTHON_LOG_LEVEL = "INFO"
             server = LegifranceMCPServer()
-            assert server.mcp is not None
             assert hasattr(server.mcp, "tool")
+            assert callable(server.mcp.tool)
 
     def test_transport_protocol_configuration(self):
         """Test transport protocol configuration."""
@@ -149,8 +149,8 @@ class TestServer:
             from legifrance_mcp.src.api import app
 
             # Assert
-            assert app is not None
             assert hasattr(app, "routes")
+            assert any(route.path == "/health" for route in app.routes)
             # Skip the actual HTTP test since we're mocking the app
             # The actual HTTP test would require a properly configured app
 
@@ -168,8 +168,8 @@ class TestAPI:
             from legifrance_mcp.src.api import app
 
             # Assert
-            assert app is not None
             assert hasattr(app, "routes")
+            assert any(route.path == "/health" for route in app.routes)
             # Skip the actual HTTP test since we're mocking the app
             # The actual HTTP test would require a properly configured app
 
@@ -178,10 +178,11 @@ class TestMain:
     """Test main module functionality."""
 
     def test_main_module_import(self):
-        """Test that main module can be imported."""
+        """Test that main module can be imported and exposes entry points."""
         import legifrance_mcp.src.main as main
 
-        assert main is not None
+        assert callable(main.main)
+        assert callable(main.run)
 
     def test_main_functions_exist(self):
         """Test that main functions exist."""
@@ -204,51 +205,52 @@ class TestIntegration:
     """Integration tests for the entire system."""
 
     def test_module_imports(self):
-        """Test that all modules can be imported without errors."""
-        modules_to_test = [
-            "legifrance_mcp.src.mcp",
-            "legifrance_mcp.src.settings",
-            "legifrance_mcp.src.main",
-            "legifrance_mcp.src.tools.rechercher_code_tool",
-            "legifrance_mcp.src.tools.rechercher_texte_legal_tool",
-            "legifrance_mcp.src.tools.rechercher_jurisprudence_tool",
-            "legifrance_mcp.src.tools.rechercher_judilibre_tool",
-            "legifrance_mcp.src.tools.get_text_history_tool",
-            "legifrance_mcp.src.legifrance_client",
-            "legifrance_mcp.utils.pylogger",
-        ]
+        """Test that all modules can be imported and expose expected symbols."""
+        expected_module_symbols = {
+            "legifrance_mcp.src.mcp": ("LegifranceMCPServer", "FastMCP"),
+            "legifrance_mcp.src.settings": ("Settings",),
+            "legifrance_mcp.src.main": ("main", "run", "validate_config"),
+            "legifrance_mcp.src.tools.rechercher_code_tool": ("VALID_CODE_CHAMPS", "clamp_page"),
+            "legifrance_mcp.src.tools.rechercher_texte_legal_tool": ("VALID_LODA_CHAMPS", "get_legifrance_client"),
+            "legifrance_mcp.src.tools.rechercher_jurisprudence_tool": ("rechercher_jurisprudence_judiciaire", "search_juri"),
+            "legifrance_mcp.src.tools.rechercher_judilibre_tool": ("get_judilibre_client", "format_results"),
+            "legifrance_mcp.src.tools.get_text_history_tool": ("get_text_history", "AmbiguousTextError"),
+            "legifrance_mcp.src.legifrance_client": ("LegifranceClient", "JudilibreClient", "ApiConfig"),
+            "legifrance_mcp.utils.pylogger": ("get_python_logger", "force_reconfigure_all_loggers"),
+        }
 
-        for module_name in modules_to_test:
+        for module_name, symbols in expected_module_symbols.items():
             try:
                 module = importlib.import_module(module_name)
-                assert module is not None
+                for symbol in symbols:
+                    assert hasattr(module, symbol), f"{module_name} missing expected symbol {symbol}"
             except ImportError as e:
                 pytest.skip(f"Module {module_name} not available: {e}")
 
     def test_package_structure(self):
         """Test that the package structure is correct."""
-        # Test that the main package exists
+        # Test that the main package exists as a package
         import legifrance_mcp
 
-        assert legifrance_mcp is not None
+        assert hasattr(legifrance_mcp, "__path__")
 
-        # Test that src package exists
+        # Test that src package exists as a subpackage
         import legifrance_mcp.src
 
-        assert legifrance_mcp.src is not None
+        assert hasattr(legifrance_mcp.src, "__path__")
 
-        # Test that utils package exists
+        # Test that utils package exists as a subpackage
         import legifrance_mcp.utils
 
-        assert legifrance_mcp.utils is not None
+        assert hasattr(legifrance_mcp.utils, "__path__")
 
     def test_version_consistency(self):
         """Test that version information is consistent."""
         try:
             from legifrance_mcp import __version__
 
-            assert __version__ is not None
             assert isinstance(__version__, str)
+            assert bool(__version__.strip())
         except ImportError:
             pytest.skip("Version not available")
 
